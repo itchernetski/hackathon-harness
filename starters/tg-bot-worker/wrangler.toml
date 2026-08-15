@@ -1,0 +1,12 @@
+name = "my-bot"
+main = "src/worker.js"
+compatibility_date = "2026-08-01"
+
+# Не секрет — chat_id можно держать в открытую.
+# Свой узнать: напиши боту, потом открой
+# https://api.telegram.org/bot<ТОКЕН>/getUpdates → message.chat.id
+[vars]
+OWNER_CHAT_ID = ""
+
+# BOT_TOKEN и WEBHOOK_SECRET сюда НЕ писать. Только:
+#   npx wrangler secret put BOT_TOKEN

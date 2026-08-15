@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- Тема: trust | smart | calm | night | sharp. Описание каждой — в theme.css.
+     Меняешь слово — меняется палитра и шрифты всего продукта.
+     Не забудь про theme-color ниже и background_color в manifest.webmanifest:
+     они должны совпадать с --bg темы, иначе при запуске мигнёт белым. -->
+<html lang="ru" data-theme="trust">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<!-- ЗАМЕНИ на своё. Заголовок = что человек получит, а не как называется технология. -->
+<title>Название продукта — что человек получит</title>
+<meta name="description" content="Одна строка про пользу. Её видно в поиске и в превью ссылки.">
+
+<!-- OG-превью. Без него ссылка в чате выглядит мёртвой.
+     og:image ОБЯЗАН быть абсолютным URL — относительный Telegram не подхватит.
+     Картинка 1200×630. Подойдёт скриншот главного экрана. -->
+<meta property="og:title" content="Название продукта">
+<meta property="og:description" content="Одна строка про пользу.">
+<meta property="og:image" content="https://ЗАМЕНИ.github.io/repo/og.png">
+<meta property="og:url" content="https://ЗАМЕНИ.github.io/repo/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+
+<!-- Favicon одной строкой: эмодзи вместо файла. Замени эмодзи на своё. -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💸</text></svg>">
+
+<!-- PWA: ставится на домашний экран и открывается без адресной строки. -->
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#f8fafc">
+<!-- iOS манифест почти игнорирует, ему нужны свои теги. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Продукт">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+<!-- Шрифты темы trust. Меняешь тему — меняешь эту строку на ту, что указана
+     в theme.css рядом с нужной темой. Одна строка, не больше. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="./theme.css">
+
+<!-- Tailwind — по желанию, для быстрой раскладки. Цвета, шрифты и радиусы
+     он берёт из theme.css, поэтому bg-primary и text-muted-fg просто работают.
+     Не нужен — удали обе строки, продукт останется рабочим. -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: {
+    primary: 'var(--primary)', 'on-primary': 'var(--on-primary)',
+    accent: 'var(--accent)', bg: 'var(--bg)', fg: 'var(--fg)',
+    card: 'var(--card)', muted: 'var(--muted)', 'muted-fg': 'var(--muted-fg)',
+    border: 'var(--border)', danger: 'var(--danger)', ok: 'var(--ok)'
+  },
+  fontFamily: { heading: 'var(--font-heading)', body: 'var(--font-body)' },
+  borderRadius: { DEFAULT: 'var(--radius)', lg: 'var(--radius-lg)' }
+}}};
+</script>
+</head>
+
+<body>
+<main class="wrap stack-lg">
+
+  <!-- ЭКРАН 1: ввод -->
+  <section data-screen="input" class="card stack">
+    <div class="stack-sm">
+      <h1>Заголовок про пользу</h1>
+      <p class="muted">Подзаголовок: что произойдёт после нажатия кнопки.</p>
+    </div>
+
+    <form id="form" class="stack" novalidate>
+      <label class="field">
+        <span class="label">Название поля</span>
+        <input id="value" name="value" type="text" inputmode="numeric"
+               autocomplete="off" placeholder="45 000"
+               aria-describedby="error">
+      </label>
+
+      <p id="error" class="error" role="alert" hidden></p>
+
+      <!-- Кнопка называется глаголом того, что произойдёт. Не «Далее». -->
+      <button type="submit" class="btn">Посчитать</button>
+    </form>
+  </section>
+
+  <!-- ЭКРАН 2: результат -->
+  <section data-screen="result" hidden class="card stack">
+    <div class="stack-sm">
+      <p class="muted">Что это за число</p>
+      <p id="result" class="result">—</p>
+      <p class="muted">Одно предложение, объясняющее результат человеческим языком.</p>
+    </div>
+
+    <!-- Цикл 4: сюда встанет кнопка оплаты или заявки. Скилл take-money. -->
+    <button data-go="input" class="btn btn-ghost">Посчитать ещё раз</button>
+  </section>
+
+  <footer class="muted" style="text-align:center">
+    Сделано за один день · <span id="year"></span>
+  </footer>
+</main>
+
+<!-- Путь ОТНОСИТЕЛЬНЫЙ (./). GitHub Pages раздаёт сайт из /repo/, абсолютный /app.js даст 404. -->
+<script src="./app.js"></script>
+
+<script>
+  // Service worker работает только по https или на localhost.
+  // На file:// (двойной клик по index.html) он молча не зарегистрируется — это нормально.
+  if ('serviceWorker' in navigator) {
+    addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw:', e));
+    });
+  }
+</script>
+</body>
+</html>

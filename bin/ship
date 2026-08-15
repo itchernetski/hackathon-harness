@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# ship — довести текущую папку до живого публичного URL.
+#
+#   ship init <name>   один раз: git + публичный репозиторий на GitHub + GitHub Pages
+#   ship               каждый раз: закоммитить, запушить, дождаться выката, проверить URL
+#   ship cf <name>     альтернатива: выложить на Cloudflare Pages (нужен аккаунт Cloudflare)
+#   ship url           показать текущий живой URL
+#
+# GitHub Pages раздаёт только статику. Бот и любой серверный код — см. starters/tg-bot-worker.
+
+set -euo pipefail
+
+die() { printf '\033[31m✘ %s\033[0m\n' "$*" >&2; exit 1; }
+ok()  { printf '\033[32m✔ %s\033[0m\n' "$*"; }
+info(){ printf '  %s\n' "$*"; }
+
+need() { command -v "$1" >/dev/null 2>&1 || die "нет $1. Поставь: $2"; }
+
+pages_url() {
+  local slug owner repo
+  slug=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || return 1
+  owner=${slug%%/*}; repo=${slug##*/}
+  printf 'https://%s.github.io/%s/' "$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')" "$repo"
+}
+
+check_live() {
+  local url=$1 code
+  info "проверяю $url"
+  for i in $(seq 1 40); do
+    code=$(curl -sS -o /dev/null -w '%{http_code}' -L --max-time 10 "$url" || echo 000)
+    if [ "$code" = "200" ]; then ok "живо: $url"; return 0; fi
+    printf '\r  выкат идёт… (%ss, код %s)' "$((i*15))" "$code"
+    sleep 15
+  done
+  echo
+  die "за 10 минут URL так и не отдал 200 (последний код $code). Загляни в Actions: gh run list"
+}
+
+cmd_init() {
+  local name=${1:-$(basename "$PWD")}
+  need git "brew install git"
+  need gh  "brew install gh, потом gh auth login"
+  gh auth status >/dev/null 2>&1 || die "не залогинен в GitHub. Выполни: gh auth login"
+
+  [ -d .git ] || { git init -q -b main; ok "git init"; }
+  [ -f .gitignore ] || printf '.env\n.DS_Store\nnode_modules/\n' > .gitignore
+  git add -A
+  git diff --cached --quiet || git commit -qm "init: $name"
+
+  if ! gh repo view >/dev/null 2>&1; then
+    # Репозиторий обязан быть публичным: GitHub Pages для приватных — только на платном плане.
+    gh repo create "$name" --public --source=. --remote=origin --push
+    ok "репозиторий создан и запушен"
+  else
+    git push -u origin main
+  fi
+
+  local slug; slug=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+  if gh api "repos/$slug/pages" >/dev/null 2>&1; then
+    info "Pages уже включён"
+  else
+    gh api --method POST "repos/$slug/pages" \
+      -f 'source[branch]=main' -f 'source[path]=/' >/dev/null \
+      || die "не смог включить Pages. Включи руками: https://github.com/$slug/settings/pages"
+    ok "GitHub Pages включён"
+  fi
+
+  local url; url=$(pages_url)
+  echo
+  ok "готово. Твой URL: $url"
+  info "первый выкат идёт 1–3 минуты"
+  check_live "$url"
+}
+
+cmd_push() {
+  need gh "brew install gh"
+  [ -d .git ] || die "здесь нет git. Сначала: ship init <name>"
+
+  if git status --porcelain | grep -q '^'; then
+    git add -A
+    git commit -qm "ship: $(date '+%H:%M')"
+  else
+    info "нечего коммитить, пушу что есть"
+  fi
+  git push -q origin main
+  ok "запушено"
+
+  local url; url=$(pages_url) || die "нет remote на GitHub. Сначала: ship init <name>"
+  check_live "$url"
+}
+
+cmd_cf() {
+  local name=${1:-$(basename "$PWD")}
+  need npx "поставь node: brew install node"
+  echo "Cloudflare Pages. Если браузер попросит логин — это нормально, разрешай."
+  npx --yes wrangler@latest pages deploy . \
+    --project-name="$name" --branch=main --commit-dirty=true
+  ok "выложено. URL напечатан выше (…pages.dev)"
+}
+
+cmd_url() {
+  local url; url=$(pages_url) || die "нет remote на GitHub"
+  echo "$url"
+}
+
+case "${1:-push}" in
+  init) shift; cmd_init "$@" ;;
+  cf)   shift; cmd_cf "$@" ;;
+  url)  cmd_url ;;
+  push|"") cmd_push ;;
+  -h|--help|help)
+    sed -n '2,/^$/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//' ;;
+  *) die "не знаю команду «$1». Есть: init, push, cf, url" ;;
+esac
